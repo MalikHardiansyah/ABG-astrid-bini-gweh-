@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>For You 🌷</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #030305;
+      color: #e5e7eb;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Top-right minimal controls */
+    .top-controls {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.65);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: all 0.25s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .icon-btn:hover {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #ffe4e6;
+    }
+
+    .icon-btn.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-4px);
+    }
+
+    /* Tap hint when envelope is sealed */
+    #tap-hint {
+      position: fixed;
+      left: 50%;
+      top: 66%;
+      transform: translate(-50%, 0);
+      z-index: 10;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: lowercase;
+      color: rgba(244, 114, 182, 0.85);
+      text-shadow: 0 0 12px rgba(244, 114, 182, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+      white-space: nowrap;
+      animation: pulseHint 2.2s ease-in-out infinite;
+    }
+
+    #tap-hint.visible {
+      opacity: 1;
+    }
+
+    @keyframes pulseHint {
+      0%, 100% { opacity: 0.45; transform: translate(-50%, 0); }
+      50% { opacity: 1; transform: translate(-50%, -2px); }
+    }
+
+    /* Sweet Note Container below the blooming rose */
+    #note-wrapper {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translateX(-50%);
+      width: min(90vw, 560px);
+      max-height: 41vh;
+      overflow-y: auto;
+      z-index: 15;
+      padding: 18px 22px 20px;
+      border-radius: 16px;
+      background: radial-gradient(circle at top center, rgba(244, 63, 94, 0.08), rgba(6, 6, 10, 0.72) 72%);
+      border: 1px solid rgba(251, 113, 133, 0.18);
+      box-shadow: 0 0 40px rgba(225, 29, 72, 0.12), inset 0 1px 0 rgba(255, 228, 230, 0.08);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1s ease, transform 1s cubic-bezier(0.22, 1, 0.36, 1);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(244, 63, 94, 0.35) transparent;
+    }
+
+    #note-wrapper.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #note-wrapper::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    #note-wrapper::-webkit-scrollbar-thumb {
+      background: rgba(244, 63, 94, 0.35);
+      border-radius: 4px;
+    }
+
+    #note-text {
+      font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+      font-style: italic;
+      font-weight: 500;
+      font-size: clamp(16.5px, 2.5vw, 20.5px);
+      line-height: 1.62;
+      text-align: center;
+      color: #ffe4e6;
+      text-shadow: 0 0 14px rgba(244, 63, 94, 0.42), 0 0 28px rgba(225, 29, 72, 0.22);
+      letter-spacing: 0.015em;
+      user-select: text;
+    }
+
+    .note-word {
+      display: inline;
+      opacity: 0;
+      filter: blur(4px);
+      transition: opacity 0.55s ease, filter 0.55s ease;
+    }
+
+    .note-word.shown {
+      opacity: 1;
+      filter: blur(0);
+    }
+
+    .note-cursor {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #fda4af;
+      box-shadow: 0 0 10px #fb7185, 0 0 20px #f43f5e;
+      margin-left: 4px;
+      vertical-align: middle;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+
+    .note-cursor.active {
+      opacity: 1;
+      animation: sparklePulse 0.9s ease-in-out infinite;
+    }
+
+    @keyframes sparklePulse {
+      0%, 100% { transform: scale(0.8); opacity: 0.6; }
+      50% { transform: scale(1.3); opacity: 1; }
+    }
+
+    /* Bottom-left aesthetic terminal HUD (matching the video) */
+    #hud {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 12px;
+      z-index: 8;
+      pointer-events: none;
+      font-size: 10.5px;
+      line-height: 1.5;
+      color: rgba(156, 163, 175, 0.62);
+      transition: opacity 0.6s ease;
+    }
+
+    #hud.dimmed {
+      opacity: 0.35;
+    }
+
+    .hud-meta {
+      margin-bottom: 6px;
+    }
+
+    .hud-meta div {
+      color: rgba(156, 163, 175, 0.68);
+    }
+
+    .hud-meta .hud-status {
+      color: rgba(209, 213, 219, 0.8);
+    }
+
+    .hud-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 5px;
+      margin-bottom: 4px;
+      font-size: 10px;
+      color: rgba(156, 163, 175, 0.72);
+    }
+
+    .hud-code {
+      font-size: 9.5px;
+      line-height: 1.45;
+      color: rgba(156, 163, 175, 0.52);
+      overflow: hidden;
+      max-height: 58px;
+      white-space: pre;
+    }
+
+    .hud-code .ln {
+      color: rgba(107, 114, 128, 0.55);
+      margin-right: 10px;
+      display: inline-block;
+      width: 18px;
+      text-align: right;
+    }
+
+    .hud-code .kw { color: rgba(244, 114, 182, 0.72); }
+    .hud-code .fn { color: rgba(253, 164, 175, 0.8); }
+    .hud-code .cm { color: rgba(107, 114, 128, 0.62); }
+
+    .caret {
+      display: inline-block;
+      width: 6px;
+      height: 11px;
+      background: rgba(244, 63, 94, 0.75);
+      vertical-align: -1px;
+      margin-left: 2px;
+      animation: blinkCaret 0.9s steps(1) infinite;
+    }
+
+    @keyframes blinkCaret {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    @media (max-height: 700px) {
+      #note-wrapper {
+        top: 47%;
+        max-height: 44vh;
+        padding: 14px 16px;
+      }
+      .hud-code {
+        display: none;
+      }
+      .hud-meta {
+        margin-bottom: 2px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      #hud {
+        left: 12px;
+        right: 12px;
+        bottom: 8px;
+        font-size: 9.5px;
+      }
+      #note-wrapper {
+        width: 92vw;
+        padding: 14px 16px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div class="top-controls">
+    <button id="sound-btn" class="icon-btn" type="button" aria-label="Toggle sound">
+      <span id="sound-icon">♪</span> <span id="sound-label">sound on</span>
+    </button>
+    <button id="replay-btn" class="icon-btn hidden" type="button" aria-label="Replay animation">
+      ↻ replay
+    </button>
+  </div>
+
+  <div id="tap-hint">tap the heart to open</div>
+
+  <div id="note-wrapper" aria-live="polite">
+    <div id="note-text"></div>
+  </div>
+
+  <div id="hud">
+    <div class="hud-meta">
+      <div>@you · 2026</div>
+      <div class="hud-status" id="hud-status">letter sealed</div>
+      <div id="hud-letters">letters 0</div>
+    </div>
+    <div class="hud-bar">
+      <span>py for_you.py</span>
+      <span id="hud-fps">running · 30 fps</span>
+    </div>
+    <div class="hud-code" id="hud-code"></div>
+  </div>
+
+  <script>
+    (() => {
+      // =========================================================
+      // EDITABLE SWEET NOTE (ganti teks di sini kapan aja)
+      // =========================================================
+      const SWEET_NOTE =
+        "hiii prettyy, goodd luck withh your practicals todayyy! 🤍🌷 i knoww itss gonnaa be a reallyy busyy and tiring dayy forr you, butt i believee you cann gett throughh ittt. pleasee dont forgett too take caree off yourselff, okayy? andd evenn if youre superr busy, tryy too let mee knoww howw you're doingg wheneverr you gett a littlee free timee. if anythingg getss difficult orr youu need a handd with something, dont hesitatee too ask mee, alright? youu dont havee to figuree everythingg outt alonee. meee alwayss here for youu, cheeringg you on andd readyy to helpp whenever you need mee. you've gott thiss, my girlll 🫶🏻";
+
+      // =========================================================
+      // CANVAS & GRID SETUP
+      // =========================================================
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d");
+
+      const hudEl = document.getElementById("hud");
+      const hudStatus = document.getElementById("hud-status");
+      const hudLetters = document.getElementById("hud-letters");
+      const hudCode = document.getElementById("hud-code");
+      const tapHint = document.getElementById("tap-hint");
+      const noteWrapper = document.getElementById("note-wrapper");
+      const noteTextEl = document.getElementById("note-text");
+      const replayBtn = document.getElementById("replay-btn");
+      const soundBtn = document.getElementById("sound-btn");
+      const soundLabel = document.getElementById("sound-label");
+
+      let W = 0;
+      let H = 0;
+      let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+      // ASCII Grid dimensions
+      let COLS = 68;
+      let ROWS = 38;
+      let cellW = 10;
+      let cellH = 14;
+      let gridOriginX = 0;
+      let gridOriginY = 0;
+      let fontSize = 12;
+
+      // Envelope geometry in grid coords
+      let EC = 34; // center col
+      let ER = 19; // center row
+      let EW = 24; // half width
+      let EH = 10; // half height
+
+      // Stars
+      const STAR_COUNT = 150;
+      const stars = [];
+
+      // Burst particles when heart is clicked
+      let particles = [];
+
+      // ASCII character sets
+      const DENSITY = " .,:;~-+*=?%$#@&08WM";
+      const GLITCH = "@#%&$08WM*?+~=:;.";
+      const HEART_CHARS = "@#%08WM&$*+=";
+
+      // State Machine: REVEALING -> SEALED -> OPENING -> BLOOMING -> FOR_YOU
+      let phase = "REVEALING";
+      let phaseStart = 0;
+      let nowMs = 0;
+      let lastFrameMs = 0;
+      let soundEnabled = true;
+      let audioCtx = null;
+
+      // Note reveal tracking
+      let noteStarted = false;
+      let noteWordTimers = [];
+
+      // Hover state for cursor feedback
+      let pointerX = -999;
+      let pointerY = -999;
+      let hoveringEnvelope = false;
+
+      // Decorative live-typing Python code lines (like the video)
+      const CODE_LINES = [
+        [70, "def envelope(opening, noise):"],
+        [71, '    """Returns (chars, colors, mask) for the envelope with its flap opened."""'],
+        [72, "    r, c = np.mgrid[0:ROWS, 0:COLS]"],
+        [73, "    u = (c - EC) / EW                        # -1..1"],
+        [74, "    v = (r - (ER - EH)) / (2 * EH)           # 0 at top, 1 at bottom"],
+        [75, "    inside = (np.abs(u) <= 1) & (v >= 0) & (v <= 1)"],
+        [76, "    tip = TIP * (1 - 2 * opening)"],
+        [77, "    top_edge = tip * (1 - np.abs(u))"],
+        [78, "    bottom_edge = 1 - 0.45 * (1 - np.abs(u))"],
+        [79, "    lum = np.zeros((ROWS, COLS))"],
+        [80, "    lum[inside] = 0.5                        # sides"],
+        [81, "    lum[inside & (v > bottom_edge)] = 0.34   # bottom flap"],
+        [82, "    return bloom_rose(t, note=SWEET_NOTE)"]
+      ];
+      let codeCharIndex = 0;
+      const totalCodeChars = CODE_LINES.reduce((acc, l) => acc + l[1].length + 1, 0);
+
+      // =========================================================
+      // AUDIO SYNTH (Subtle gentle chime on click & bloom)
+      // =========================================================
+      function playGentleChord(notes, duration = 1.6, gainPeak = 0.06) {
+        if (!soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+          }
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+          const t0 = audioCtx.currentTime;
+          notes.forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, t0 + idx * 0.08);
+
+            gain.gain.setValueAtTime(0.0001, t0 + idx * 0.08);
+            gain.gain.exponentialRampToValueAtTime(gainPeak, t0 + idx * 0.08 + 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + idx * 0.08 + duration);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t0 + idx * 0.08);
+            osc.stop(t0 + idx * 0.08 + duration + 0.05);
+          });
+        } catch (e) {
+          // Ignore audio errors silently
+        }
+      }
+
+      soundBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        soundEnabled = !soundEnabled;
+        soundLabel.textContent = soundEnabled ? "sound on" : "muted";
+      });
+
+      // =========================================================
+      // RESIZE & LAYOUT
+      // =========================================================
+      function initStars() {
+        stars.length = 0;
+        for (let i = 0; i < STAR_COUNT; i++) {
+          stars.push({
+            x: Math.random(),
+            y: Math.random(),
+            r: Math.random() * 1.3 + 0.35,
+            speed: Math.random() * 0.002 + 0.0005,
+            phase: Math.random() * Math.PI * 2,
+            baseAlpha: Math.random() * 0.45 + 0.15
+          });
+        }
+      }
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        canvas.style.width = W + "px";
+        canvas.style.height = H + "px";
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        // Compute responsive ASCII grid that fits neatly on mobile & desktop
+        const isNarrow = W < 540;
+        COLS = isNarrow ? 54 : 72;
+        ROWS = isNarrow ? 34 : 38;
+
+        const maxGridW = Math.min(W * 0.92, 680);
+        const maxGridH = Math.min(H * 0.56, 460);
+
+        cellW = Math.min(maxGridW / COLS, (maxGridH / ROWS) * 0.62);
+        cellH = cellW / 0.6;
+        fontSize = Math.max(7.5, Math.min(14, cellH * 0.92));
+
+        const totalW = COLS * cellW;
+        const totalH = ROWS * cellH;
+        gridOriginX = (W - totalW) * 0.5;
+        gridOriginY = H * 0.41 - totalH * 0.5;
+
+        EC = (COLS - 1) * 0.5;
+        ER = (ROWS - 1) * 0.5;
+        EW = COLS * 0.4;
+        EH = ROWS * 0.31;
+
+        // Position tap hint nicely below envelope
+        const envBottomY = gridOriginY + (ER + EH + 2.2) * cellH;
+        tapHint.style.top = Math.min(H - 135, envBottomY + 14) + "px";
+      }
+
+      // =========================================================
+      // MATH HELPERS
+      // =========================================================
+      function clamp(v, lo, hi) {
+        return v < lo ? lo : v > hi ? hi : v;
+      }
+
+      function smoothstep(edge0, edge1, x) {
+        const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+        return t * t * (3 - 2 * t);
+      }
+
+      function hash2(r, c, tick) {
+        const n = Math.sin(r * 127.1 + c * 311.7 + tick * 19.19) * 43758.5453;
+        return n - Math.floor(n);
+      }
+
+      // Implicit heart equation centered at (0, 0)
+      function insideHeart(nx, ny) {
+        // Flip y so heart points downward
+        const y = -ny;
+        const a = nx * nx + y * y - 1;
+        return a * a * a - nx * nx * y * y * y <= 0;
+      }
+
+      // =========================================================
+      // ENVELOPE RENDERING
+      // =========================================================
+      function renderEnvelope(tSec, revealProgress, openProgress, dissolveProgress) {
+        let count = 0;
+        const tick = Math.floor(tSec * 12);
+        const pulse = 1 + 0.045 * Math.sin(tSec * 3.4);
+
+        // Flap tip moves from +0.58 (down/closed) to -0.52 (up/open)
+        const tipClosed = 0.58;
+        const tip = tipClosed * (1 - 2 * openProgress);
+
+        // Soft ambient pink glow behind the heart seal
+        if (openProgress < 0.08 && revealProgress > 0.5) {
+          const glowAlpha = clamp((revealProgress - 0.5) * 2, 0, 1) * (hoveringEnvelope ? 0.34 : 0.24) * pulse;
+          const cx = gridOriginX + EC * cellW;
+          const cy = gridOriginY + (ER - 0.3) * cellH;
+          const rad = Math.min(EW * cellW * 0.55, EH * cellH * 0.95);
+          const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+          grad.addColorStop(0, `rgba(244, 114, 182, ${glowAlpha.toFixed(3)})`);
+          grad.addColorStop(0.55, `rgba(192, 132, 252, ${(glowAlpha * 0.45).toFixed(3)})`);
+          grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const u = (c - EC) / EW; // -1..1
+            const v = (r - (ER - EH)) / (2 * EH); // 0 at top edge, 1 at bottom edge
+
+            // Sweep wave reveal (left -> right)
+            const colNorm = c / COLS;
+            const waveDist = colNorm - revealProgress;
+            if (revealProgress < 1.15 && waveDist > 0.05) continue;
+
+            const isWaveEdge = revealProgress < 1.15 && Math.abs(waveDist) <= 0.075;
+
+            // Check envelope body & opened top flap
+            const inBody = Math.abs(u) <= 1 && v >= 0 && v <= 1;
+            const topEdge = tip * (1 - Math.abs(u)); // when tip < 0, flap rises above v=0
+            const inOpenFlap = openProgress > 0.5 && Math.abs(u) <= 1 && v < 0 && v >= topEdge;
+
+            if (!inBody && !inOpenFlap) continue;
+
+            // Dissolve mask during transition to rose
+            if (dissolveProgress > 0) {
+              const rnd = hash2(r, c, 3);
+              const distCenter = Math.hypot(u, (v - 0.5) * 1.4);
+              if (dissolveProgress * 1.45 > rnd + distCenter * 0.25) continue;
+            }
+
+            // Heart seal (only visible before opening)
+            let isHeart = false;
+            let heartIntensity = 0;
+            if (openProgress < 0.08) {
+              const heartRadius = Math.min(EW * 0.42, EH * 0.62) * pulse;
+              const hx = ((c - EC) * 0.6) / heartRadius;
+              const hy = (r - (ER - 0.3)) / (heartRadius * 0.88);
+              if (insideHeart(hx, hy)) {
+                isHeart = true;
+                const d = Math.hypot(hx, hy);
+                heartIntensity = clamp(1.15 - d * 0.52, 0.35, 1);
+              }
+            }
+
+            let ch = "";
+            let color = "";
+            let glow = null;
+
+            const nVal = hash2(r, c, tick);
+
+            if (isWaveEdge) {
+              // Glowing pink/magenta reveal edge like 00:00-00:02 in the video
+              ch = GLITCH[Math.floor(nVal * GLITCH.length)];
+              color = nVal > 0.5 ? "#f472b6" : "#d946ef";
+              glow = "rgba(236, 72, 153, 0.75)";
+            } else if (isHeart) {
+              const idx = Math.floor(
+                clamp(heartIntensity * (HEART_CHARS.length - 1) + (nVal - 0.5) * 2.5, 0, HEART_CHARS.length - 1)
+              );
+              ch = HEART_CHARS[idx];
+              const hoverBoost = hoveringEnvelope ? 22 : 0;
+              const cr = Math.min(255, Math.floor(235 + heartIntensity * 20 + hoverBoost));
+              const cg = Math.min(255, Math.floor(95 + Math.pow(heartIntensity, 1.5) * 145 + hoverBoost));
+              const cb = Math.min(255, Math.floor(215 + heartIntensity * 40 + hoverBoost));
+              color = `rgb(${cr},${cg},${cb})`;
+              glow = heartIntensity > 0.55 ? "rgba(240, 105, 210, 0.95)" : "rgba(217, 70, 239, 0.65)";
+            } else {
+              // Envelope geometry shading
+              const bottomEdge = 1 - 0.46 * (1 - Math.abs(u));
+              const onBorder =
+                Math.abs(Math.abs(u) - 1) < 0.055 ||
+                (Math.abs(v - 1) < 0.06 && Math.abs(u) <= 1) ||
+                (Math.abs(v) < 0.06 && openProgress <= 0.5 && Math.abs(u) <= 1);
+              const onTopCrease = Math.abs(v - topEdge) < 0.07;
+              const onBottomCrease = v > 0.45 && Math.abs(v - bottomEdge) < 0.07;
+
+              let lum = 0.42;
+              if (inOpenFlap) {
+                lum = 0.48 - Math.abs(u) * 0.14;
+                ch = onTopCrease ? (u < 0 ? "/" : "\\") : nVal > 0.65 ? ":" : "-";
+              } else if (onBorder) {
+                lum = 0.62;
+                ch = Math.abs(Math.abs(u) - 1) < 0.055 ? "|" : "=";
+              } else if (onTopCrease) {
+                lum = 0.82;
+                ch = openProgress <= 0.5 ? (u < 0 ? "\\" : "/") : (u < 0 ? "/" : "\\");
+              } else if (onBottomCrease) {
+                lum = 0.58;
+                ch = u < 0 ? "/" : "\\";
+              } else if (openProgress <= 0.5 && v < topEdge) {
+                // Upper triangular closed flap (brighter, textured)
+                lum = 0.62 + (1 - v / Math.max(0.1, topEdge)) * 0.22;
+                const dIdx = Math.floor(clamp(lum * (DENSITY.length - 1) + (nVal - 0.5) * 2.5, 2, DENSITY.length - 1));
+                ch = DENSITY[dIdx];
+              } else if (v > bottomEdge) {
+                // Bottom flap
+                lum = 0.32;
+                ch = nVal > 0.85 ? "=" : "-";
+              } else {
+                // Left & right side flaps (vertical texture like the video)
+                lum = 0.46;
+                ch = (c + r) % 2 === 0 ? "|" : nVal > 0.9 ? ":" : "|";
+              }
+
+              // Inside dark cavity when flap opens
+              if (openProgress > 0.5 && inBody && v < 0.55 && v > 0.02 && Math.abs(u) < 0.92) {
+                lum *= 0.65;
+              }
+
+              const alpha = clamp(1 - dissolveProgress * 1.1, 0, 1);
+              const shade = Math.floor(lum * 240);
+              color = `rgba(${shade},${shade},${Math.min(255, shade + 10)},${alpha.toFixed(2)})`;
+            }
+
+            // Slight upward float when dissolving
+            const yOffset = dissolveProgress > 0 ? -dissolveProgress * (hash2(r, c, 9) * 26) : 0;
+            const px = gridOriginX + c * cellW;
+            const py = gridOriginY + r * cellH + yOffset;
+
+            if (glow) {
+              ctx.shadowColor = glow;
+              ctx.shadowBlur = 10;
+            } else {
+              ctx.shadowBlur = 0;
+            }
+
+            ctx.fillStyle = color;
+            ctx.fillText(ch, px, py);
+            count++;
+          }
+        }
+        ctx.shadowBlur = 0;
+        return count;
+      }
+
+      // =========================================================
+      // HEART BURST PARTICLES (00:05 in the video)
+      // =========================================================
+      function spawnHeartBurst() {
+        particles = [];
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const heartRadius = Math.min(EW * 0.42, EH * 0.62);
+            const hx = ((c - EC) * 0.6) / heartRadius;
+            const hy = (r - (ER - 0.3)) / (heartRadius * 0.88);
+            if (insideHeart(hx, hy)) {
+              const angle = Math.atan2(hy, hx) + (Math.random() - 0.5) * 0.8;
+              const speed = 35 + Math.random() * 140;
+              particles.push({
+                x: gridOriginX + c * cellW,
+                y: gridOriginY + r * cellH,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 25,
+                ch: HEART_CHARS[Math.floor(Math.random() * HEART_CHARS.length)],
+                life: 1,
+                decay: 0.55 + Math.random() * 0.55,
+                hue: 315 + Math.random() * 35
+              });
+            }
+          }
+        }
+      }
+
+      function updateAndDrawParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 95 * dt; // gentle gravity
+          p.vx *= 0.985;
+          p.life -= p.decay * dt;
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          ctx.fillStyle = `hsla(${p.hue}, 90%, 72%, ${p.life.toFixed(2)})`;
+          ctx.shadowColor = `hsla(${p.hue}, 95%, 65%, ${(p.life * 0.7).toFixed(2)})`;
+          ctx.shadowBlur = 8;
+          ctx.fillText(p.ch, p.x, p.y);
+        }
+        ctx.shadowBlur = 0;
+      }
+
+      // =========================================================
+      // BLOOMING CRIMSON ASCII ROSE (00:08 - 00:16 in the video)
+      // =========================================================
+      function renderRose(tSec, bloomProgress, shiftUpProgress) {
+        let count = 0;
+        const tick = Math.floor(tSec * 9);
+
+        // Smoothly lift the rose slightly upward when the note appears below
+        const liftPx = shiftUpProgress * Math.min(H * 0.145, 115);
+
+        // Rose center in grid coords
+        const roseCenterC = EC;
+        const roseCenterR = ER - 4.2;
+        const maxRadius = Math.min(EW * 0.62, EH * 1.15);
+
+        // Stage 1 of bloom (0..0.42): stem & leaves grow upward
+        const stemGrow = smoothstep(0.0, 0.45, bloomProgress);
+        // Stage 2 of bloom (0.28..1.0): rose petals unfurl outward
+        const petalGrow = smoothstep(0.26, 1.0, bloomProgress);
+
+        const stemBottomR = ER + EH + 1.5;
+        const stemTopR = roseCenterR + maxRadius * 0.42;
+        const currentStemTopR = stemBottomR - (stemBottomR - stemTopR) * stemGrow;
+
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const px = gridOriginX + c * cellW;
+            const py = gridOriginY + r * cellH - liftPx;
+
+            // --- 1. ROSE PETALS ---
+            const dx = (c - roseCenterC) * 0.62; // aspect-corrected
+            const dy = r - roseCenterR;
+            const dist = Math.hypot(dx, dy);
+            const currentMaxR = maxRadius * petalGrow;
+
+            if (petalGrow > 0.02 && dist <= currentMaxR) {
+              const normR = dist / Math.max(0.001, maxRadius);
+              const angle = Math.atan2(dy, dx);
+
+              // Subtle organic petal edge wobble
+              const edgeWave = 0.92 + 0.08 * Math.sin(angle * 5 + 0.6) + 0.04 * Math.cos(angle * 3 - tSec * 0.8);
+              if (dist <= currentMaxR * edgeWave) {
+                // Swirling layered rose petal pattern (matches video's hypnotic spiral rose)
+                const swirl = Math.sin(normR * 14.5 - angle * 2.0 - tSec * 1.15);
+                const innerSpiral = Math.cos(normR * 21.0 + angle * 3.0 - tSec * 0.7);
+                const petalShade = 0.52 + 0.34 * swirl + 0.14 * innerSpiral;
+
+                // Soft vignette toward outer edge + warm bright center swirl
+                const radialFade = 1 - Math.pow(normR, 2.2) * 0.45;
+                const lum = clamp(petalShade * radialFade, 0.08, 1.0);
+
+                // Leave delicate dark crevices between petal folds
+                if (lum > 0.2) {
+                  const nVal = hash2(r, c, tick);
+                  const dIdx = Math.floor(clamp(lum * (DENSITY.length - 1) + (nVal - 0.5) * 2.2, 2, DENSITY.length - 1));
+                  const ch = DENSITY[dIdx];
+
+                  // Rich crimson-to-soft-rose palette
+                  const red = Math.floor(145 + lum * 110);
+                  const green = Math.floor(14 + Math.pow(lum, 2.4) * 95);
+                  const blue = Math.floor(26 + Math.pow(lum, 2.2) * 92);
+
+                  if (lum > 0.72) {
+                    ctx.shadowColor = "rgba(244, 63, 94, 0.75)";
+                    ctx.shadowBlur = 9;
+                  } else {
+                    ctx.shadowBlur = 0;
+                  }
+
+                  ctx.fillStyle = `rgb(${red},${green},${blue})`;
+                  ctx.fillText(ch, px, py);
+                  count++;
+                  continue;
+                }
+              }
+            }
+
+            // --- 2. GREEN STEM & LEAVES ---
+            if (stemGrow > 0.02 && r >= currentStemTopR && r <= stemBottomR) {
+              const stemT = (r - stemTopR) / Math.max(1, stemBottomR - stemTopR);
+              // Gentle S-curve stem
+              const stemCol = roseCenterC + Math.sin(stemT * Math.PI * 0.9) * 1.6 - 0.8;
+
+              // Main stem
+              if (Math.abs(c - stemCol) < 0.75) {
+                ctx.shadowBlur = 0;
+                const green = Math.floor(130 + (1 - stemT) * 70);
+                ctx.fillStyle = `rgb(40, ${green}, 72)`;
+                ctx.fillText(stemT < 0.5 ? "/" : "|", px, py);
+                count++;
+                continue;
+              }
+
+              // Right leaf (mid-upper stem)
+              const rightLeafBaseR = stemTopR + (stemBottomR - stemTopR) * 0.34;
+              if (stemGrow > 0.55) {
+                const ldx = c - (stemCol + 1.2);
+                const ldy = r - rightLeafBaseR;
+                const leafLen = 8.5 * smoothstep(0.55, 0.9, stemGrow);
+                if (ldx >= 0 && ldx <= leafLen) {
+                  const uL = ldx / Math.max(0.1, leafLen);
+                  const leafCenterY = -uL * 2.2;
+                  const leafHalfH = Math.sin(uL * Math.PI) * 1.9;
+                  if (Math.abs(ldy - leafCenterY) <= leafHalfH) {
+                    ctx.shadowBlur = 0;
+                    const g = Math.floor(125 + (1 - uL) * 75);
+                    ctx.fillStyle = `rgb(36, ${g}, 68)`;
+                    ctx.fillText((c + r) % 2 === 0 ? "/" : "~", px, py);
+                    count++;
+                    continue;
+                  }
+                }
+              }
+
+              // Left leaf (mid-lower stem)
+              const leftLeafBaseR = stemTopR + (stemBottomR - stemTopR) * 0.56;
+              if (stemGrow > 0.4) {
+                const ldx = (stemCol - 1.2) - c;
+                const ldy = r - leftLeafBaseR;
+                const leafLen = 8.0 * smoothstep(0.4, 0.8, stemGrow);
+                if (ldx >= 0 && ldx <= leafLen) {
+                  const uL = ldx / Math.max(0.1, leafLen);
+                  const leafCenterY = -uL * 2.0;
+                  const leafHalfH = Math.sin(uL * Math.PI) * 1.8;
+                  if (Math.abs(ldy - leafCenterY) <= leafHalfH) {
+                    ctx.shadowBlur = 0;
+                    const g = Math.floor(115 + (1 - uL) * 75);
+                    ctx.fillStyle = `rgb(32, ${g}, 64)`;
+                    ctx.fillText((c + r) % 2 === 0 ? "\\" : "~", px, py);
+                    count++;
+                    continue;
+                  }
+                }
+              }
+            }
+          }
+        }
+        ctx.shadowBlur = 0;
+        return count;
+      }
+
+      // =========================================================
+      // SWEET NOTE TYPEWRITER / GLOW REVEAL
+      // =========================================================
+      function clearNoteTimers() {
+        noteWordTimers.forEach((id) => clearTimeout(id));
+        noteWordTimers = [];
+      }
+
+      function startNoteReveal() {
+        if (noteStarted) return;
+        noteStarted = true;
+        clearNoteTimers();
+
+        noteTextEl.innerHTML = "";
+        const words = SWEET_NOTE.split(" ");
+        const spans = [];
+
+        words.forEach((word, i) => {
+          const span = document.createElement("span");
+          span.className = "note-word";
+          span.textContent = word + (i < words.length - 1 ? " " : "");
+          noteTextEl.appendChild(span);
+          spans.push(span);
+        });
+
+        const cursor = document.createElement("span");
+        cursor.className = "note-cursor active";
+        noteTextEl.appendChild(cursor);
+
+        noteWrapper.classList.add("visible");
+        hudEl.classList.add("dimmed");
+
+        // Reveal word-by-word smoothly with soft glow
+        const delayPerWord = 68;
+        spans.forEach((span, idx) => {
+          const tid = setTimeout(() => {
+            span.classList.add("shown");
+            // Auto-scroll gently if note exceeds container height on tiny phones
+            if (noteWrapper.scrollHeight > noteWrapper.clientHeight) {
+              noteWrapper.scrollTop = noteWrapper.scrollHeight;
+            }
+          }, 180 + idx * delayPerWord);
+          noteWordTimers.push(tid);
+        });
+
+        // Finish reveal -> show replay button
+        const endTid = setTimeout(() => {
+          cursor.classList.remove("active");
+          replayBtn.classList.remove("hidden");
+        }, 300 + spans.length * delayPerWord);
+        noteWordTimers.push(endTid);
+      }
+
+      // =========================================================
+      // DECORATIVE TERMINAL CODE TYPING
+      // =========================================================
+      function updateHudCode() {
+        codeCharIndex = (codeCharIndex + 1) % (totalCodeChars + 40);
+        let remaining = codeCharIndex;
+        let currentLineIdx = 0;
+        const rendered = [];
+
+        for (let i = 0; i < CODE_LINES.length; i++) {
+          const [lineNum, text] = CODE_LINES[i];
+          if (remaining <= 0) break;
+          const slice = text.slice(0, remaining);
+          remaining -= text.length + 1;
+          currentLineIdx = i;
+          rendered.push({ lineNum, text: slice, isCurrent: remaining <= 0 });
+        }
+
+        // Show rolling 3-line window like the video
+        const windowLines = rendered.slice(Math.max(0, rendered.length - 3));
+        hudCode.innerHTML = windowLines
+          .map((item) => {
+            let safe = item.text
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;");
+            safe = safe
+              .replace(/\b(def|return)\b/g, '<span class="kw">$1</span>')
+              .replace(/(#.*)$/, '<span class="cm">$1</span>');
+            const caretHtml = item.isCurrent ? '<span class="caret"></span>' : "";
+            return `<div><span class="ln">${item.lineNum}</span>${safe}${caretHtml}</div>`;
+          })
+          .join("");
+      }
+
+      // =========================================================
+      // INTERACTION: CLICK / TAP TO OPEN ENVELOPE
+      // =========================================================
+      function isPointInEnvelope(x, y) {
+        const left = gridOriginX + (EC - EW - 2) * cellW;
+        const right = gridOriginX + (EC + EW + 2) * cellW;
+        const top = gridOriginY + (ER - EH - 2) * cellH;
+        const bottom = gridOriginY + (ER + EH + 2) * cellH;
+        return x >= left && x <= right && y >= top && y <= bottom;
+      }
+
+      function triggerOpen() {
+        if (phase !== "SEALED") return;
+        phase = "OPENING";
+        phaseStart = nowMs;
+        tapHint.classList.remove("visible");
+        canvas.style.cursor = "default";
+        spawnHeartBurst();
+        playGentleChord([523.25, 659.25, 783.99, 1046.5], 1.8, 0.055);
+      }
+
+      function resetExperience() {
+        clearNoteTimers();
+        noteStarted = false;
+        noteWrapper.classList.remove("visible");
+        noteTextEl.innerHTML = "";
+        replayBtn.classList.add("hidden");
+        hudEl.classList.remove("dimmed");
+        tapHint.classList.remove("visible");
+        particles = [];
+        phase = "REVEALING";
+        phaseStart = performance.now();
+      }
+
+      canvas.addEventListener("pointermove", (e) => {
+        pointerX = e.clientX;
+        pointerY = e.clientY;
+        if (phase === "SEALED") {
+          hoveringEnvelope = isPointInEnvelope(pointerX, pointerY);
+          canvas.style.cursor = hoveringEnvelope ? "pointer" : "default";
+        } else {
+          hoveringEnvelope = false;
+          canvas.style.cursor = "default";
+        }
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (phase === "SEALED") {
+          // Allow tapping anywhere on the envelope or nearby for easy mobile tap
+          triggerOpen();
+        }
+      });
+
+      replayBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        resetExperience();
+      });
+
+      // =========================================================
+      // MAIN ANIMATION LOOP (~30fps retro ASCII cadence)
+      // =========================================================
+      let codeTickCounter = 0;
+
+      function renderFrame(ts) {
+        requestAnimationFrame(renderFrame);
+
+        // Throttle to ~30fps for that crisp authentic terminal feel
+        if (ts - lastFrameMs < 30) return;
+        const dt = Math.min(0.1, (ts - lastFrameMs) / 1000 || 0.033);
+        lastFrameMs = ts;
+        nowMs = ts;
+
+        const tSec = ts / 1000;
+        const elapsed = (ts - phaseStart) / 1000;
+
+        // Clear background
+        ctx.fillStyle = "#030305";
+        ctx.fillRect(0, 0, W, H);
+
+        // Draw subtle starfield
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          const twinkle = s.baseAlpha + Math.sin(tSec * 1.8 + s.phase) * 0.18;
+          ctx.fillStyle = `rgba(215, 222, 240, ${clamp(twinkle, 0.06, 0.7).toFixed(2)})`;
+          ctx.fillRect(s.x * W, s.y * H, s.r, s.r);
+        }
+
+        ctx.font = `500 ${fontSize}px 'JetBrains Mono', ui-monospace, monospace`;
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "center";
+
+        let letterCount = 0;
+
+        if (phase === "REVEALING") {
+          const rev = clamp(elapsed / 2.2, 0, 1.15);
+          letterCount = renderEnvelope(tSec, rev, 0, 0);
+          hudStatus.textContent = "letter sealed";
+          if (elapsed >= 2.25) {
+            phase = "SEALED";
+            phaseStart = ts;
+            tapHint.classList.add("visible");
+          }
+        } else if (phase === "SEALED") {
+          letterCount = renderEnvelope(tSec, 1.2, 0, 0);
+          hudStatus.textContent = "letter sealed";
+        } else if (phase === "OPENING") {
+          const openP = smoothstep(0.0, 1.15, elapsed);
+          letterCount = renderEnvelope(tSec, 1.2, openP, 0);
+          updateAndDrawParticles(dt);
+          hudStatus.textContent = "letter opening";
+          if (elapsed >= 1.55) {
+            phase = "BLOOMING";
+            phaseStart = ts;
+            playGentleChord([440, 554.37, 659.25, 880], 2.2, 0.045);
+          }
+        } else if (phase === "BLOOMING") {
+          const dissolveP = smoothstep(0.0, 1.1, elapsed);
+          const bloomP = smoothstep(0.35, 3.2, elapsed);
+          if (dissolveP < 1) {
+            letterCount += renderEnvelope(tSec, 1.2, 1, dissolveP);
+          }
+          letterCount += renderRose(tSec, bloomP, 0);
+          updateAndDrawParticles(dt);
+          hudStatus.textContent = "letter blooming";
+          if (elapsed >= 3.35) {
+            phase = "FOR_YOU";
+            phaseStart = ts;
+            startNoteReveal();
+          }
+        } else if (phase === "FOR_YOU") {
+          const shiftP = smoothstep(0.0, 1.1, elapsed);
+          letterCount = renderRose(tSec, 1, shiftP);
+          hudStatus.textContent = "letter for you";
+        }
+
+        hudLetters.textContent = "letters " + letterCount.toLocaleString("en-US");
+
+        codeTickCounter++;
+        if (codeTickCounter % 2 === 0) {
+          updateHudCode();
+        }
+      }
+
+      // Initialize on load
+      window.addEventListener("resize", resize);
+      window.addEventListener("load", () => {
+        initStars();
+        resize();
+        phaseStart = performance.now();
+        requestAnimationFrame(renderFrame);
+      });
+    })();
+  </script>
+</body>
+</html>
